@@ -1,6 +1,6 @@
 -- manifest: outbox do suporte proativo — o aviso de erro de geração de site ao tenant (evento site_generation_failed da FraLib) vira tarefa pendente aqui, e o drenador (cron suporte-proativo) chama o agente de suporte 3737aff9 para escrever e enviar pelo 85
 -- =============================================================================
--- Migration 9517: Outbox do suporte proativo (aviso de erro de geração)
+-- Migration 9522: Outbox do suporte proativo (aviso de erro de geração)
 -- =============================================================================
 --
 -- Tabela SÓ DO SERVIDOR (mesmo padrão de prospecting_settings /

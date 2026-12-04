@@ -1,7 +1,7 @@
 /**
  * A OUTBOX DO SUPORTE PROATIVO É SERVER-SIDE ONLY — E ISSO SE MEDE.
  *
- * `suporte_proativo_outbox` (migration 9517) guarda o aviso de erro de
+ * `suporte_proativo_outbox` (migration 9522) guarda o aviso de erro de
  * geração de site que vai para o tenant no WhatsApp: para quem, qual erro,
  * quando tentar de novo. É o livro de trabalho do drenador (`cron
  * suporte-proativo`) e do webhook de entrada — nenhum papel de navegador tem
