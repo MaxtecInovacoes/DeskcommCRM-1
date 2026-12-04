@@ -191,6 +191,9 @@ describe("webhook de entrada — evento site_generation_failed", () => {
     semear();
     const resposta = await enviar({
       external_id: "fralib_lead_11111111-1111-4111-8111-111111111111",
+      // tenant_id da fonte: a trava de tenant da main (blindagem Passo 2) recusa
+      // com 409 o evento sem tenant — sem ele o teste mediria a trava, não o fluxo.
+      tenant_id: 89,
       nome: "Academia Estilo do Corpo - Santos",
       telefone: "5513991159091",
       site_url: "https://exemplo.test/site",
