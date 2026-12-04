@@ -380,6 +380,11 @@ export const AUDIT_ACTIONS = [
   // (modo da 2ª mensagem). Sem texto, sem telefone — só os ponteiros.
   // Emitida por inbound-turn e followup-turn quando o envio é aceito.
   "prospecting.exit_offered",
+  // O AVISO que NÃO SAIU (suporte proativo, migration 9517): o aviso de erro
+  // de geração falhou 3 vezes e o item virou `blocked` — é a escala para o
+  // dono, que precisa saber que o tenant segue sem aviso. Sem texto da
+  // mensagem, sem telefone — só os ponteiros e o motivo.
+  "suporte_proativo.bloqueado",
   // A compensação da anterior: a mensagem que levava a saída virou `failed`
   // depois de aceita (watchdog, handler, webhook de status), e a reserva voltou.
   // Gravada pelo gatilho `fn_prospeccao_saida_volta_com_a_mensagem` (0705).

@@ -198,6 +198,11 @@ CRONS="
 # catalogo_do_feed (lib/cron/piso-ocioso.ts) faz a batida sair antes de
 # qualquer leitura no banco.
 25 */2 * * *|120|api/v1/cron/catalog-feed-sync
+# O SUPORTE PROATIVO. De 5 em 5 minutos: o tenant com site que deu erro nao
+# pode esperar a proxima hora para saber — e o drenador so faz uma consulta
+# indexada por rodada quando a outbox esta vazia. Sem piso ocioso de proposito:
+# a cadencia desta rota JA e 5 min, e um sinal no retrato nao economizaria nada.
+*/5 * * * *|60|api/v1/cron/suporte-proativo
 "
 
 # CRONTAB_PATH é ponto de injeção do teste (tests/shell/scheduler-entrypoint.test.sh).

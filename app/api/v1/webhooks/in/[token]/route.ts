@@ -49,6 +49,11 @@ import {
 } from "@/lib/webhooks/captacao";
 import { ipDoClienteParaInet } from "@/lib/http/ip-do-cliente";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
+import {
+  buscarLeadPorIdFralib,
+  enfileirarAvisoErroGeracao,
+  parseEventoFalhaGeracao,
+} from "@/lib/suporte-proativo/outbox";
 import { cardAbertoQueACaptacaoReusa } from "@/lib/automation/captacao-reusa-card-aberto";
 import { ApiError } from "@/lib/api/types";
 import { autorizarCaptacaoParaIA, camposDaCaptacao } from "@/lib/ai/elegibilidade/formulario";
@@ -388,6 +393,59 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       : (respondiMapped?.externalId?.slice(0, 255) ??
         rdStationMapped?.externalId?.slice(0, 255) ??
         null);
+
+  // ─── EVENTO DE FALHA DE GERAÇÃO (FraLib → suporte proativo) ─────────────
+  //
+  // Ramificação explícita ANTES de qualquer criação de lead: sem ela o evento
+  // cairia no fluxo normal de captação e criaria um lead com os campos do
+  // erro (o `site_ready` é implícito por `payload.site_url`; a falha NÃO tem
+  // `site_url`, mas tem `nome`/`telefone_tenant` que o mapeador genérico
+  // leria como lead). O evento vira tarefa na outbox do suporte proativo e
+  // a rota responde 200 — o drenador (cron `suporte-proativo`) é quem chama
+  // o agente e envia o aviso. O `site_ready` (sem o campo `evento`) não passa
+  // por aqui e continua intacto nos 4 pontos de `enfileirarSeSiteReady`.
+  if (payload["evento"] === "site_generation_failed") {
+    const parsed = parseEventoFalhaGeracao(payload);
+    if (!parsed.ok) {
+      return fail("invalid_request", `evento site_generation_failed inválido: ${parsed.motivo}`, 422, {
+        requestId,
+      });
+    }
+    const { evento } = parsed;
+    // Fail-closed por tenant: se a fonte declara o tenant da Fila B2B e o
+    // evento traz outro, o evento não entra — um aviso do tenant errado na
+    // outbox do tenant certo avisaria a pessoa errada.
+    const tenantDaFonte =
+      typeof source.fila_b2b_tenant_id === "number" ? source.fila_b2b_tenant_id : null;
+    if (tenantDaFonte !== null && evento.tenantId !== null && evento.tenantId !== tenantDaFonte) {
+      logger.warn("[webhook.in] evento de falha com tenant divergente da fonte — recusado", {
+        organization_id: source.organization_id,
+        webhook_source_id: source.id,
+        tenant_do_evento: evento.tenantId,
+        tenant_da_fonte: tenantDaFonte,
+        request_id: requestId,
+      });
+      return fail("invalid_request", "tenant do evento diverge do tenant da fonte", 409, { requestId });
+    }
+    const lead = evento.leadId
+      ? await buscarLeadPorIdFralib(admin, source.organization_id as string, evento.leadId)
+      : null;
+    const resultado = await enfileirarAvisoErroGeracao(admin, {
+      organizationId: source.organization_id as string,
+      evento,
+      leadIdDeskcomm: lead?.id ?? null,
+      requestId,
+    });
+    return ok(
+      {
+        recebido: "site_generation_failed",
+        outbox_id: resultado.id,
+        duplicado: resultado.duplicado,
+        ...(resultado.duplicado ? { motivo_duplicado: resultado.motivo } : {}),
+      },
+      { requestId },
+    );
+  }
 
   const respondWithLead = (leadId: string): NextResponse => {
     if (isForm && source.redirect_to) {
